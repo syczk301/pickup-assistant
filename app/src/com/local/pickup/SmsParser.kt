@@ -25,8 +25,14 @@ object SmsParser {
         @JvmField val station: String,
     )
 
+    fun customCarrier(text: String, custom: Map<String, String>): String? =
+        custom.keys.filter { name ->
+            text.contains(name, true) || custom.getValue(name).split('、').any { it.isNotBlank() && text.contains(it, true) }
+        }.singleOrNull()
+
     @JvmStatic
-    fun parse(input: String?): List<Result> {
+    @JvmOverloads
+    fun parse(input: String?, custom: Map<String, String> = emptyMap()): List<Result> {
         if (input == null) return emptyList()
         val s = input.replace('：', ':').replace('－', '-').replace('—', '-')
         if (!Regex("取件|取货|提货|开柜|快递|包裹|驿站|自提|货物|丰巢").containsMatchIn(s)) return emptyList()
@@ -40,7 +46,7 @@ object SmsParser {
         var index = aliases.indexOfFirst { brand.contains(it) }
         if (index < 0) index = (1 until aliases.size).firstOrNull { s.contains(aliases[it]) } ?: -1
         if (index < 0 && s.contains("菜鸟")) index = 0
-        val carrier = if (index < 0) "其他" else CARRIERS[index]
+        val carrier = customCarrier(brand, custom) ?: customCarrier(s, custom) ?: if (index < 0) "其他" else CARRIERS[index]
         val station =
             Regex(
                     "(?:取件地址|取货地址|暂存地址|地址|地点|送达|送至|投递至|已到达|到达|已到|请前往|请到)[:\\s]*(.{2,45}?)(?=[，。；!！\\n]|请凭|凭|取件码|$)"

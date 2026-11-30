@@ -12,21 +12,22 @@ object ImageParcelParser {
     private val stationEnding = Regex("(?:驿站|自提点|代收点|(?:快递|物流|快件)服务(?:点|站|中心)|店)$")
     private data class Evidence(val value: String, val strength: Int)
 
-    fun parse(raw: String): Scan {
+    fun parse(raw: String, custom: Map<String, String> = emptyMap()): Scan {
         val text = Normalizer.normalize(raw, Normalizer.Form.NFKC)
             .replace(Regex("[‐‑–—−－]"), "-")
             .replace(Regex("(?<=[\\p{IsHan}])[ \\t]+(?=[\\p{IsHan}])"), "")
             .replace(Regex("(?<=[A-Za-z0-9])[ \\t]*-[ \\t]*(?=[A-Za-z0-9])"), "-").trim()
-        val carrier = carrier(text)
+        fun match(value: String) = SmsParser.customCarrier(value, custom)?.let { Evidence(it, 40) } ?: carrier(value)
+        val carrier = match(text)
         val station = station(text)
         val blocks = text.split(Regex("\\n[ \\t]*\\n+"))
         val allCodes = codes(text)
         val parcels = allCodes.map { code ->
             val block = blocks.singleOrNull { codes(it).contains(code) }
-            val independent = block != null && codes(block).size == 1 && (carrier(block).value != "其他" || station(block).value.isNotEmpty())
+            val independent = block != null && codes(block).size == 1 && (match(block).value != "其他" || station(block).value.isNotEmpty())
             // Do not attach one card's company/address to another card without a clear boundary.
             SmsParser.Result(code,
-                if (allCodes.size == 1) carrier.value else if (independent) carrier(block!!).value else "其他",
+                if (allCodes.size == 1) carrier.value else if (independent) match(block!!).value else "其他",
                 if (allCodes.size == 1) station.value else if (independent) station(block!!).value else "")
         }
         return Scan(text, parcels, carrier.value, station.value, carrier.strength + station.strength)

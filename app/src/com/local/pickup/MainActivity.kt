@@ -386,7 +386,7 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun withAll() = arrayOf("全部", *SmsParser.CARRIERS)
+    private fun withAll() = arrayOf("全部", *Store.companies(this))
 
     private fun visible(): List<Store.Parcel> =
         Store.load(this)
@@ -637,7 +637,7 @@ class MainActivity : Activity() {
         val layout = col().apply { setPadding(dp(20), dp(4), dp(20), dp(12)) }
         val code = field(layout, "取件码 *", old?.code.orEmpty(), false)
         layout.addView(text("快递公司 *", 13, muted, true).apply { setPadding(0, dp(12), 0, dp(6)) })
-        val companies = if (old.carrier in SmsParser.CARRIERS) SmsParser.CARRIERS else SmsParser.CARRIERS + old.carrier
+        val companies = (Store.companies(this).toList() + old.carrier).distinct().toTypedArray()
         val carrier =
             Spinner(this).apply {
                 styleCarrier(this, companies)
@@ -716,8 +716,10 @@ class MainActivity : Activity() {
             if (multiline) { minLines = 3; maxLines = 5; gravity = Gravity.TOP }
             layout.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
-        section("短信 / 图片内容")
+        section("取件消息")
         val sms = entry("粘贴短信，或选择图片识别取件信息", true)
+        sms.background = shape(if (dark) 0xff20354a.toInt() else 0xffeaf3ff.toInt(), 18)
+        layout.addView(text("长按消息中的文字，可将选中内容设为取件码、快递商或地址。", 12, muted))
         val pasteButton = action("粘贴短信") {
             val clip = (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip
             val value = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this).toString() else ""
@@ -742,32 +744,56 @@ class MainActivity : Activity() {
         layout.addView(result)
         section("取件信息")
         val code = entry("取件码 *")
-        val carrier = Spinner(this).apply {
-            contentDescription = "快递公司"
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, SmsParser.CARRIERS)
-            styleCarrier(this)
-            setSelection(SmsParser.CARRIERS.lastIndex)
+        val companies = Store.companies(this)
+        val custom = Store.customCarriers(this)
+        val carrier = AutoCompleteTextView(this).apply {
+            hint = "快递商"; setSingleLine(true); setTextColor(ink)
+            setText("其他", false)
+            setAdapter(ArrayAdapter(this@MainActivity, android.R.layout.simple_dropdown_item_1line, companies))
+            setOnClickListener { showDropDown() }
+            background = shape(paper, 12).apply { setStroke(dp(1), muted) }
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
-        layout.addView(text("快递公司", 12, muted).apply { setPadding(dp(2), 0, 0, dp(4)) })
-        carrier.background = shape(paper, 12).apply { setStroke(dp(1), if (dark) 0xff42566b.toInt() else 0xffdce4ed.toInt()) }
-        carrier.setPadding(dp(10), 0, dp(10), 0)
         layout.addView(carrier, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         val station = entry("驿站名称 / 地址")
         val note = entry("备注（选填）")
+        val targets = listOf("设为取件码" to code, "设为快递商" to carrier, "设为地址" to station)
+        sms.customSelectionActionModeCallback = object : ActionMode.Callback {
+            override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+                targets.forEachIndexed { index, (label, _) ->
+                    menu.add(0, 1001 + index, index, label)
+                }
+                return true
+            }
+            override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = false
+            override fun onDestroyActionMode(mode: ActionMode) {}
+            override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+                val target = targets.getOrNull(item.itemId - 1001)?.second ?: return false
+                val start = minOf(sms.selectionStart, sms.selectionEnd)
+                val end = maxOf(sms.selectionStart, sms.selectionEnd)
+                if (start >= 0 && end > start) {
+                    val value = sms.text.substring(start, end).trim()
+                    target.setText(value)
+                    result.text = "${targets[item.itemId - 1001].first.removePrefix("设为")}：$value"
+                }
+                mode.finish()
+                return true
+            }
+        }
         var parsed = emptyList<SmsParser.Result>()
         var drafts = mutableListOf<Store.Parcel>()
         var selected = 0
         fun remember() {
             drafts.getOrNull(selected)?.apply {
                 this.code = code.text.toString().trim()
-                this.carrier = carrier.selectedItem.toString()
+                this.carrier = carrier.text.toString().trim().ifBlank { "其他" }
                 this.station = station.text.toString().trim()
                 this.note = note.text.toString().trim()
             }
         }
         fun fill(r: Store.Parcel) {
             code.setText(r.code)
-            carrier.setSelection(SmsParser.CARRIERS.indexOf(r.carrier).takeIf { it >= 0 } ?: SmsParser.CARRIERS.lastIndex)
+            carrier.setText(r.carrier, false)
             station.setText(r.station)
             note.setText(r.note)
         }
@@ -802,8 +828,8 @@ class MainActivity : Activity() {
             val oldDrafts = drafts
             val current = oldParsed.getOrNull(selected)
             originalButton.visibility = if (fromImage && imageOriginal.isNotBlank()) View.VISIBLE else View.GONE
-            val image = if (fromImage) ImageParcelParser.parse(value) else null
-            val candidates = image?.parcels ?: SmsParser.parse(value)
+            val image = if (fromImage) ImageParcelParser.parse(value, custom) else null
+            val candidates = image?.parcels ?: SmsParser.parse(value, custom)
             parsed = Store.extract(this@MainActivity, candidates)
             drafts = parsed.map { candidate ->
                 oldDrafts.getOrNull(oldParsed.indexOf(candidate)) ?: Store.Parcel(
@@ -812,11 +838,11 @@ class MainActivity : Activity() {
             selected = parsed.indexOf(current).coerceAtLeast(0)
             if (drafts.isNotEmpty()) fill(drafts[selected])
             else if (candidates.isNotEmpty()) {
-                code.setText(""); station.setText(""); carrier.setSelection(SmsParser.CARRIERS.lastIndex)
+                code.setText(""); station.setText(""); carrier.setText("其他", false)
             } else if (image != null) {
                 val options = Store.carrierOptions(this@MainActivity, image.carrier)
                 if (options?.station == true && image.station.isNotBlank()) station.setText(image.station)
-                if (options?.carrier == true && image.carrier != "其他") carrier.setSelection(SmsParser.CARRIERS.indexOf(image.carrier))
+                if (options?.carrier == true && image.carrier != "其他") carrier.setText(image.carrier, false)
             }
             result.text = when {
                 value.isBlank() -> "也可以直接填写下方取件信息"
@@ -842,7 +868,7 @@ class MainActivity : Activity() {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener save@{
                 remember()
                 val reviewed = if (drafts.size > 1) drafts else listOf(Store.Parcel(
-                    code = code.text.toString().trim(), carrier = carrier.selectedItem.toString(),
+                    code = code.text.toString().trim(), carrier = carrier.text.toString().trim().ifBlank { "其他" },
                     station = station.text.toString().trim(), note = note.text.toString().trim()))
                 val invalid = reviewed.indexOfFirst { !SmsParser.valid(it.code) }
                 if (invalid >= 0) {
@@ -872,7 +898,7 @@ class MainActivity : Activity() {
             Bundle().apply {
                 putString("sms", sms.text.toString()); putString("code", code.text.toString())
                 putString("station", station.text.toString()); putString("note", note.text.toString())
-                putInt("carrier", carrier.selectedItemPosition); putBoolean("fromImage", fromImage)
+                putString("carrierName", carrier.text.toString()); putBoolean("fromImage", fromImage)
                 putString("imageOriginal", imageOriginal)
                 putString("reviewedDrafts", JSONArray().apply { drafts.forEach { put(it.json()) } }.toString())
                 putInt("selectedDraft", selected)
@@ -896,7 +922,7 @@ class MainActivity : Activity() {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
                     if (error != null) { result.text = error; result.setTextColor(muted) }
                     else if (recognized.isNullOrBlank()) { result.text = "图片中没有识别到文字，请换一张清晰截图或手动填写"; result.setTextColor(muted) }
-                    else { fromImage = true; imageOriginal = recognized; sms.setText(ImageParcelText.preview(recognized)); sms.clearFocus() }
+                    else { fromImage = true; imageOriginal = recognized; sms.setText(recognized); sms.clearFocus() }
                 }
             }
         }
@@ -907,9 +933,9 @@ class MainActivity : Activity() {
         }
         dialog.show()
         restored?.let {
-            sms.setText(if (fromImage && !it.containsKey("imageOriginal")) ImageParcelText.preview(imageOriginal) else it.getString("sms", "")); code.setText(it.getString("code", ""))
+            sms.setText(if (fromImage && !it.containsKey("imageOriginal")) ImageParcelText.preview(imageOriginal, custom) else it.getString("sms", "")); code.setText(it.getString("code", ""))
             station.setText(it.getString("station", "")); note.setText(it.getString("note", ""))
-            carrier.setSelection(it.getInt("carrier", SmsParser.CARRIERS.lastIndex).coerceIn(0, SmsParser.CARRIERS.lastIndex))
+            carrier.setText(it.getString("carrierName") ?: companies.getOrElse(it.getInt("carrier", companies.lastIndex)) { "其他" }, false)
             val savedDrafts = try { JSONArray(it.getString("reviewedDrafts", "[]")) } catch (_: JSONException) { JSONArray() }
             if (savedDrafts.length() == drafts.size && drafts.isNotEmpty()) {
                 drafts = MutableList(savedDrafts.length()) { index ->
@@ -1047,33 +1073,105 @@ class MainActivity : Activity() {
         c.addView(layout)
     }
 
-    private fun editCarrierRule(company: String) {
-        val prefs = Store.prefs(this)
-        val key = "carrier_rule_$company"
+    private fun showCarrierRules() {
         val layout = col()
+        val dialog = AppDialogs.Builder(this).setTitle("快递识别规则")
+            .setView(ScrollView(this).apply { addView(layout) }).setNegativeButton("关闭", null).create()
+        layout.addView(action("＋ 添加快递商") { dialog.dismiss(); editCarrierRule(null) })
+        for (name in Store.companies(this)) {
+            val options = Store.carrierOptions(this, name)
+            val fields = if (options == null) "跳过识别" else listOfNotNull("取件码",
+                "快递商".takeIf { options.carrier }, "驿站／地址".takeIf { options.station }).joinToString(" · ")
+            settingRow(layout, name, fields) { dialog.dismiss(); editCarrierRule(name) }
+        }
+        dialog.show()
+    }
+
+    private fun editCarrierRule(company: String?) {
+        val prefs = Store.prefs(this)
+        val custom = Store.customCarriers(this)
+        val layout = col()
+        val nameInput = if (company == null) field(layout, "快递商名称", "", false) else null
+        val keywords = if (company == null || company in custom)
+            field(layout, "识别关键词（可选，多个用逗号分隔）", custom[company].orEmpty(), false) else null
+        val key = "carrier_rule_$company"
         fun checkbox(label: String, checked: Boolean) = CheckBox(this).apply {
             text = label
             setTextColor(ink)
             isChecked = checked
             layout.addView(this)
         }
-        val options = Store.carrierOptions(this, company)
+        val options = if (company == null) Store.extractionOptions(this) else Store.carrierOptions(this, company)
         val fields = options ?: Store.extractionOptions(this)
         val inherit = checkbox("使用默认设置", !prefs.contains(key))
         val enabled = checkbox("识别这家快递的取件码", options != null)
         val carrier = checkbox("提取快递商", fields.carrier)
         val station = checkbox("提取驿站／地址", fields.station)
+        val hint = text("点按示例消息中的字段，蓝色表示会提取。", 12, muted)
+        val bubble = text("", 16, ink).apply {
+            background = shape(if (dark) 0xff20354a.toInt() else 0xffeaf3ff.toInt(), 18)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            movementMethod = android.text.method.LinkMovementMethod.getInstance()
+        }
+        val at = layout.indexOfChild(inherit)
+        layout.addView(hint, at)
+        layout.addView(bubble, at + 1)
         fun update() {
             enabled.isEnabled = !inherit.isChecked
             carrier.isEnabled = enabled.isEnabled && enabled.isChecked
             station.isEnabled = carrier.isEnabled
+            val defaults = Store.extractionOptions(this)
+            val active = inherit.isChecked || enabled.isChecked
+            val message = SpannableStringBuilder()
+            fun token(value: String, field: CheckBox, on: Boolean) {
+                val start = message.length
+                message.append(value)
+                val span = object : android.text.style.ClickableSpan() {
+                    override fun updateDrawState(ds: TextPaint) {
+                        ds.color = if (on) accent else muted
+                        ds.isUnderlineText = true
+                        ds.isFakeBoldText = on
+                    }
+                    override fun onClick(widget: View) {
+                        if (inherit.isChecked) {
+                            enabled.isChecked = true
+                            carrier.isChecked = defaults.carrier
+                            station.isChecked = defaults.station
+                            inherit.isChecked = false
+                        }
+                        if (field != enabled && !enabled.isChecked) enabled.isChecked = true
+                        field.isChecked = !on
+                    }
+                }
+                message.setSpan(span, start, message.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            message.append("【")
+            token(company ?: nameInput?.text.toString().ifBlank { "快递商" }, carrier,
+                active && if (inherit.isChecked) defaults.carrier else carrier.isChecked)
+            message.append("】您的包裹已到")
+            token("南门驿站", station, active && if (inherit.isChecked) defaults.station else station.isChecked)
+            message.append("，请凭取件码 ")
+            token("8-2066", enabled, active)
+            message.append(" 领取。")
+            bubble.text = message
         }
-        inherit.setOnCheckedChangeListener { _, _ -> update() }
-        enabled.setOnCheckedChangeListener { _, _ -> update() }
+        listOf(inherit, enabled, carrier, station).forEach { it.setOnCheckedChangeListener { _, _ -> update() } }
+        nameInput?.let { watch(it) { update() } }
         update()
-        AppDialogs.Builder(this).setTitle(company).setView(layout).setNegativeButton("取消", null)
-            .setPositiveButton("保存") { _, _ ->
+        val dialog = AppDialogs.Builder(this).setTitle(company ?: "添加快递商")
+            .setView(ScrollView(this).apply { addView(layout) }).setNegativeButton("取消", null)
+            .setPositiveButton("保存", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener save@{
+                val name = company ?: nameInput!!.text.toString().trim()
+                if (company == null && (name.isEmpty() || name.equals("全部", true) || Store.companies(this).any { it.equals(name, true) })) {
+                    nameInput?.error = "请输入未使用的快递商名称"
+                    return@save
+                }
+                val key = "carrier_rule_$name"
                 val editor = prefs.edit()
+                keywords?.let { editor.putString("carrier_keywords_$name", it.text.toString()
+                    .split(',', '，', '、').map(String::trim).filter(String::isNotEmpty).distinct().joinToString("、")) }
                 if (inherit.isChecked) editor.remove(key)
                 else {
                     val rule = listOfNotNull("carrier".takeIf { carrier.isChecked },
@@ -1081,7 +1179,11 @@ class MainActivity : Activity() {
                     editor.putString(key, if (enabled.isChecked) rule else "skip")
                 }
                 editor.apply()
-            }.show()
+                dialog.dismiss()
+                showCarrierRules()
+            }
+        }
+        dialog.show()
     }
 
     private fun requestNotification() {
@@ -1161,9 +1263,7 @@ class MainActivity : Activity() {
         toggle(extraction, "提取快递商", "关闭后不自动填写快递商", "extract_carrier", true)
         toggle(extraction, "提取驿站／地址", "默认关闭；开启后自动填写驿站名称及取件地址", "extract_station", false)
         settingRow(extraction, "按快递商自定义", "选择快递商，设置要提取的字段或跳过该快递商") {
-            AppDialogs.Builder(this).setTitle("选择快递商").setItems(SmsParser.CARRIERS) { _, index ->
-                editCarrierRule(SmsParser.CARRIERS[index])
-            }.show()
+            showCarrierRules()
         }
         val reminders = settingsGroup("reminders", "通知与提醒") {
             val notify = if (prefs.getBoolean("notify", true)) "新包裹通知已开启" else "新包裹通知已关闭"

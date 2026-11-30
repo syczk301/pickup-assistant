@@ -3,6 +3,11 @@ import com.local.pickup.SmsParser
 import com.local.pickup.ImageParcelParser
 
 fun main() {
+    val companies = mapOf("校园配送" to "蓝鸟、北区配送")
+    check(SmsParser.parse("【蓝鸟】快递取件码：8-2066", companies).single().carrier == "校园配送")
+    val cards = "快递公司：蓝鸟\n取件码：8-2066\n\n快递公司：中通快递\n取件码：8-2067"
+    val preview = com.local.pickup.ImageParcelText.preview(cards, companies)
+    check(ImageParcelParser.parse(preview, companies).parcels.map { it.carrier } == listOf("校园配送", "中通快递"))
     val sms = SmsParser.parse("【中通快递】包裹已到达南门驿站，取件码：8-2066。").single()
     val image = ImageParcelParser.parse("取件码：8-2066\n快递公司：中通快递\n驿站名称：南门驿站\n取件地址：大学路123号").parcels.single()
     for (result in listOf(sms, image)) {

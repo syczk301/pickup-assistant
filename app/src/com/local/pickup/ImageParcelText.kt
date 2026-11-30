@@ -17,8 +17,8 @@ object ImageParcelText {
         listOf(note.trim(), marker + original)
             .filter { it.isNotBlank() }.joinToString("\n\n")
 
-    fun preview(raw: String): String {
-        val scan = ImageParcelParser.parse(raw)
+    fun preview(raw: String, custom: Map<String, String> = emptyMap()): String {
+        val scan = ImageParcelParser.parse(raw, custom)
         fun fields(code: String, carrier: String, station: String) = listOf(
             if (code.isNotEmpty()) "取件码：$code" else "",
             if (carrier != "其他") "快递公司：$carrier" else "",

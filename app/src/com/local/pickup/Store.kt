@@ -62,6 +62,12 @@ object Store {
         prefs(c).getBoolean("extract_station", false),
     )
 
+    fun customCarriers(c: Context): Map<String, String> = prefs(c).all.entries
+        .filter { it.key.startsWith("carrier_keywords_") && it.value is String }
+        .associate { it.key.removePrefix("carrier_keywords_") to it.value as String }
+
+    fun companies(c: Context) = (SmsParser.CARRIERS.dropLast(1) + customCarriers(c).keys.sorted() + "其他").toTypedArray()
+
     fun carrierOptions(c: Context, company: String): ExtractionOptions? {
         val rule = prefs(c).getString("carrier_rule_$company", null) ?: return extractionOptions(c)
         return if (rule == "skip") null else ExtractionOptions("carrier" in rule, "station" in rule)
@@ -119,7 +125,7 @@ object Store {
     fun ingest(c: Context, text: String, time: Long): Int {
         val parcels = load(c)
         var added = 0
-        for (r in extract(c, SmsParser.parse(text))) {
+        for (r in extract(c, SmsParser.parse(text, customCarriers(c)))) {
             val duplicate =
                 parcels.any {
                     it.code.equals(r.code, true) &&
