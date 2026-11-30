@@ -62,6 +62,15 @@ object Store {
         prefs(c).getBoolean("extract_station", false),
     )
 
+    fun carrierOptions(c: Context, company: String): ExtractionOptions? {
+        val rule = prefs(c).getString("carrier_rule_$company", null) ?: return extractionOptions(c)
+        return if (rule == "skip") null else ExtractionOptions("carrier" in rule, "station" in rule)
+    }
+
+    fun extract(c: Context, candidates: List<SmsParser.Result>) = candidates.mapNotNull { candidate ->
+        carrierOptions(c, candidate.carrier)?.apply(candidate)
+    }
+
     @Synchronized
     fun load(c: Context): MutableList<Parcel> {
         try {
@@ -110,7 +119,7 @@ object Store {
     fun ingest(c: Context, text: String, time: Long): Int {
         val parcels = load(c)
         var added = 0
-        for (r in SmsParser.parse(text).map(extractionOptions(c)::apply)) {
+        for (r in extract(c, SmsParser.parse(text))) {
             val duplicate =
                 parcels.any {
                     it.code.equals(r.code, true) &&

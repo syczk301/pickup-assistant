@@ -803,20 +803,24 @@ class MainActivity : Activity() {
             val current = oldParsed.getOrNull(selected)
             originalButton.visibility = if (fromImage && imageOriginal.isNotBlank()) View.VISIBLE else View.GONE
             val image = if (fromImage) ImageParcelParser.parse(value) else null
-            val options = Store.extractionOptions(this@MainActivity)
-            parsed = (image?.parcels ?: SmsParser.parse(value)).map(options::apply)
+            val candidates = image?.parcels ?: SmsParser.parse(value)
+            parsed = Store.extract(this@MainActivity, candidates)
             drafts = parsed.map { candidate ->
                 oldDrafts.getOrNull(oldParsed.indexOf(candidate)) ?: Store.Parcel(
                     code = candidate.code, carrier = candidate.carrier, station = candidate.station)
             }.toMutableList()
             selected = parsed.indexOf(current).coerceAtLeast(0)
             if (drafts.isNotEmpty()) fill(drafts[selected])
-            else if (image != null) {
-                if (options.station && image.station.isNotBlank()) station.setText(image.station)
-                if (options.carrier && image.carrier != "其他") carrier.setSelection(SmsParser.CARRIERS.indexOf(image.carrier))
+            else if (candidates.isNotEmpty()) {
+                code.setText(""); station.setText(""); carrier.setSelection(SmsParser.CARRIERS.lastIndex)
+            } else if (image != null) {
+                val options = Store.carrierOptions(this@MainActivity, image.carrier)
+                if (options?.station == true && image.station.isNotBlank()) station.setText(image.station)
+                if (options?.carrier == true && image.carrier != "其他") carrier.setSelection(SmsParser.CARRIERS.indexOf(image.carrier))
             }
             result.text = when {
                 value.isBlank() -> "也可以直接填写下方取件信息"
+                parsed.isEmpty() && candidates.isNotEmpty() -> "已按快递商规则跳过，可手动填写"
                 parsed.isEmpty() -> "未识别到取件码，可在下方手动填写"
                 parsed.size == 1 -> "已识别取件信息，可修改后保存"
                 else -> "识别到 ${parsed.size} 个取件码，可逐条核对后一次添加"
@@ -1043,6 +1047,43 @@ class MainActivity : Activity() {
         c.addView(layout)
     }
 
+    private fun editCarrierRule(company: String) {
+        val prefs = Store.prefs(this)
+        val key = "carrier_rule_$company"
+        val layout = col()
+        fun checkbox(label: String, checked: Boolean) = CheckBox(this).apply {
+            text = label
+            setTextColor(ink)
+            isChecked = checked
+            layout.addView(this)
+        }
+        val options = Store.carrierOptions(this, company)
+        val fields = options ?: Store.extractionOptions(this)
+        val inherit = checkbox("使用默认设置", !prefs.contains(key))
+        val enabled = checkbox("识别这家快递的取件码", options != null)
+        val carrier = checkbox("提取快递商", fields.carrier)
+        val station = checkbox("提取驿站／地址", fields.station)
+        fun update() {
+            enabled.isEnabled = !inherit.isChecked
+            carrier.isEnabled = enabled.isEnabled && enabled.isChecked
+            station.isEnabled = carrier.isEnabled
+        }
+        inherit.setOnCheckedChangeListener { _, _ -> update() }
+        enabled.setOnCheckedChangeListener { _, _ -> update() }
+        update()
+        AppDialogs.Builder(this).setTitle(company).setView(layout).setNegativeButton("取消", null)
+            .setPositiveButton("保存") { _, _ ->
+                val editor = prefs.edit()
+                if (inherit.isChecked) editor.remove(key)
+                else {
+                    val rule = listOfNotNull("carrier".takeIf { carrier.isChecked },
+                        "station".takeIf { station.isChecked }).joinToString(",")
+                    editor.putString(key, if (enabled.isChecked) rule else "skip")
+                }
+                editor.apply()
+            }.show()
+    }
+
     private fun requestNotification() {
         if (
             Build.VERSION.SDK_INT >= 33 &&
@@ -1119,6 +1160,11 @@ class MainActivity : Activity() {
         extraction.addView(text("取件码始终提取。以下开关适用于新短信、历史短信扫描、粘贴和图片识别；已有记录和识别原文保留，仍可手动填写。", 12, muted))
         toggle(extraction, "提取快递商", "关闭后不自动填写快递商", "extract_carrier", true)
         toggle(extraction, "提取驿站／地址", "默认关闭；开启后自动填写驿站名称及取件地址", "extract_station", false)
+        settingRow(extraction, "按快递商自定义", "选择快递商，设置要提取的字段或跳过该快递商") {
+            AppDialogs.Builder(this).setTitle("选择快递商").setItems(SmsParser.CARRIERS) { _, index ->
+                editCarrierRule(SmsParser.CARRIERS[index])
+            }.show()
+        }
         val reminders = settingsGroup("reminders", "通知与提醒") {
             val notify = if (prefs.getBoolean("notify", true)) "新包裹通知已开启" else "新包裹通知已关闭"
             val daily = if (prefs.getBoolean("remind", false)) String.format(Locale.CHINA, "每天 %02d:%02d 提醒", prefs.getInt("hour", 18), prefs.getInt("minute", 0)) else "每日提醒已关闭"

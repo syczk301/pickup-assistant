@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "packageName": "com.local.pickup",
   "channel": "beta",
-  "versionCode": 41,
-  "versionName": "0.5.24",
+  "versionCode": 42,
+  "versionName": "0.5.25",
   "minSdk": 26,
-  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.24-beta.1/pickup-assistant-0.5.24.apk",
-  "sizeBytes": 19334791,
-  "sha256": "0f389e9846fcf1c2a1c564540267091b1457f48fb293d6ad9db58f748cd8d74c",
-  "releaseNotes": "拾件簿 0.5.24 Beta 1\n\n- 新增“设置 → 信息提取”，可选择是否自动提取快递商、驿站／地址。取件码始终提取，快递商默认开启，驿站／地址默认关闭。\n- 开关统一适用于新短信、历史短信扫描、粘贴和图片识别；已有记录、识别原文和手动填写内容保留。\n- 桌面小组件默认只显示快递商，可在“显示与数据”中开启驿站／地址显示。开启后快递商在前、地址在后，长内容省略。\n- 切换小组件地址显示后立即刷新所有小组件样式。\n\n构建和回归检查通过，新增字段选择及小组件内容测试通过。真机界面与桌面显示尚待验证。\n使用原包名和发布签名，可覆盖安装。测试渠道内部版本号 41；正式渠道保持 0.5.23。"
+  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.25-beta.1/pickup-assistant-0.5.25.apk",
+  "sizeBytes": 19338887,
+  "sha256": "9888b1a46723643de09ce7765c6ac519cf6e019b3be7b11108452f53f88b1308",
+  "releaseNotes": "拾件簿 0.5.25 Beta 1\n\n进入「设置 → 信息提取 → 按快递商自定义」，选择一家快递并取消勾选「使用默认设置」，即可单独选择提取字段，或跳过这家快递。\n\n例如，中通可以只提取取件码，顺丰可以同时填写快递商和驿站／地址。未识别的快递可通过「其他」配置。规则适用于新短信、历史短信扫描、粘贴和图片识别。\n\n已有记录保留。驿站名称与地址共用一个开关。新设置界面尚待真机验证。"
 }
