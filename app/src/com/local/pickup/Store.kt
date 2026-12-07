@@ -68,6 +68,18 @@ object Store {
 
     fun companies(c: Context) = (SmsParser.CARRIERS.dropLast(1) + customCarriers(c).keys.sorted() + "其他").toTypedArray()
 
+    fun smsTemplates(c: Context): List<String> {
+        val json = JSONArray(prefs(c).getString("sms_templates", "[]"))
+        return List(json.length()) { json.getString(it) }
+    }
+
+    fun saveTemplates(c: Context, templates: List<String>) {
+        prefs(c).edit().putString("sms_templates", JSONArray(templates).toString()).apply()
+    }
+
+    fun matchTemplate(c: Context, text: String): SmsParser.Result? =
+        smsTemplates(c).firstNotNullOfOrNull { SmsTemplate.compile(it).match(text) }
+
     fun carrierOptions(c: Context, company: String): ExtractionOptions? {
         val rule = prefs(c).getString("carrier_rule_$company", null) ?: return extractionOptions(c)
         return if (rule == "skip") null else ExtractionOptions("carrier" in rule, "station" in rule)
@@ -125,7 +137,8 @@ object Store {
     fun ingest(c: Context, text: String, time: Long): Int {
         val parcels = load(c)
         var added = 0
-        for (r in extract(c, SmsParser.parse(text, customCarriers(c)))) {
+        val results = matchTemplate(c, text)?.let { listOf(it) } ?: extract(c, SmsParser.parse(text, customCarriers(c)))
+        for (r in results) {
             val duplicate =
                 parcels.any {
                     it.code.equals(r.code, true) &&

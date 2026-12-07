@@ -830,7 +830,8 @@ class MainActivity : Activity() {
             originalButton.visibility = if (fromImage && imageOriginal.isNotBlank()) View.VISIBLE else View.GONE
             val image = if (fromImage) ImageParcelParser.parse(value, custom) else null
             val candidates = image?.parcels ?: SmsParser.parse(value, custom)
-            parsed = Store.extract(this@MainActivity, candidates)
+            val template = if (fromImage) null else Store.matchTemplate(this@MainActivity, value)
+            parsed = template?.let { listOf(it) } ?: Store.extract(this@MainActivity, candidates)
             drafts = parsed.map { candidate ->
                 oldDrafts.getOrNull(oldParsed.indexOf(candidate)) ?: Store.Parcel(
                     code = candidate.code, carrier = candidate.carrier, station = candidate.station)
@@ -1073,16 +1074,146 @@ class MainActivity : Activity() {
         c.addView(layout)
     }
 
+    private fun showSmsTemplates() {
+        val templates = Store.smsTemplates(this)
+        val layout = col().apply { setPadding(dp(24), 0, dp(24), dp(8)) }
+        val dialog = AppDialogs.Builder(this).setTitle("短信模板")
+            .setView(ScrollView(this).apply { addView(layout) }).setNegativeButton("关闭", null).create()
+        layout.addView(action("＋ 新建短信模板") { dialog.dismiss(); editSmsTemplate(null) })
+        for (template in templates) {
+            settingRow(layout, template.take(60), null) { dialog.dismiss(); editSmsTemplate(template) }
+        }
+        dialog.show()
+    }
+
+    private fun editSmsTemplate(original: String?) {
+        val layout = col().apply { setPadding(dp(24), 0, dp(24), dp(4)) }
+        val tones = if (dark) listOf(0xffa4c7ff, 0xff86d8be, 0xffd6b7ff, 0xffc1cbd6)
+            else listOf(0xff2157a5, 0xff206953, 0xff70479b, 0xff526174)
+        val fills = if (dark) listOf(0xff213957, 0xff203f38, 0xff3b304c, 0xff303d4b)
+            else listOf(0xffe2edff, 0xffdef2e9, 0xfff0e7fa, 0xffe8edf1)
+        val surface = if (dark) 0xff1d2b39.toInt() else 0xfff4f7fb.toInt()
+        val messageCard = col().apply {
+            background = shape(surface, 16)
+            setPadding(dp(16), dp(6), dp(16), dp(12))
+        }
+        layout.addView(messageCard)
+        val heading = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        messageCard.addView(heading)
+        heading.addView(text("短信原文", 13, muted, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val message = EditText(this).apply {
+            hint = "输入或粘贴一条完整的取件短信"
+            setTextColor(ink); setHintTextColor(muted); textSize = 17f
+            gravity = Gravity.TOP; minLines = 3; maxLines = 7
+            background = null; setPadding(0, 0, 0, dp(4)); setLineSpacing(dp(6).toFloat(), 1f)
+        }
+        heading.addView(text("粘贴", 14, accent, true).apply {
+            minHeight = dp(48); minWidth = dp(48); gravity = Gravity.CENTER
+            setOnClickListener { message.onTextContextMenuItem(android.R.id.paste) }
+        })
+        messageCard.addView(message)
+        fun decorate() {
+            val body = message.text
+            body.getSpans(0, body.length, TemplateBadge::class.java).forEach(body::removeSpan)
+            for ((index, label) in SmsTemplate.labels.withIndex()) {
+                val marker = "【字段：$label】"
+                var at = body.indexOf(marker)
+                while (at >= 0) {
+                    body.setSpan(TemplateBadge(label, tones[index].toInt(), fills[index].toInt(), dp(5)),
+                        at, at + marker.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    at = body.indexOf(marker, at + marker.length)
+                }
+            }
+        }
+        watch(message) { decorate() }
+        message.setText(original.orEmpty())
+        space(layout, 18)
+        layout.addView(text("标记字段", 15, ink, true))
+        space(layout, 4)
+        layout.addView(text("长按选中文字，再点下方字段。选「忽略」可跳过变化的内容。", 13, muted))
+        space(layout, 10)
+        val buttons = row()
+        for ((index, label) in SmsTemplate.labels.withIndex()) {
+            val button = text(label, 14, tones[index].toInt(), true).apply {
+                background = shape(fills[index].toInt(), 12)
+                gravity = Gravity.CENTER; minHeight = dp(48); isFocusable = true
+                setOnClickListener {
+                    val start = minOf(message.selectionStart, message.selectionEnd)
+                    val end = maxOf(message.selectionStart, message.selectionEnd)
+                    if (start < 0 || start == end) toast("请先在短信中选中要标记的文字")
+                    else message.text.replace(start, end, "【字段：$label】")
+                }
+            }
+            buttons.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                if (index > 0) marginStart = dp(6)
+            })
+        }
+        layout.addView(buttons)
+        val dialog = AppDialogs.Builder(this).setTitle(if (original == null) "新建短信模板" else "编辑短信模板")
+            .setView(ScrollView(this).apply { addView(layout) })
+            .setNegativeButton("取消", null).setPositiveButton("保存模板", null).create()
+        if (original != null) layout.addView(text("删除模板", 13, muted).apply {
+            gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48); isFocusable = true
+            setOnClickListener {
+                confirm("删除短信模板", "删除后，同格式短信将使用其他识别规则。") {
+                    Store.saveTemplates(this@MainActivity, Store.smsTemplates(this@MainActivity) - original)
+                    dialog.dismiss(); showSmsTemplates()
+                }
+            }
+        }, LinearLayout.LayoutParams(-2, -2))
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val source = message.text.toString().trim()
+                try {
+                    SmsTemplate.compile(source)
+                    Store.saveTemplates(this, (listOf(source) + Store.smsTemplates(this).filter { it != original }).distinct())
+                    dialog.dismiss(); showSmsTemplates()
+                } catch (e: IllegalArgumentException) { message.error = e.message }
+            }
+        }
+        dialog.show()
+    }
+
     private fun showCarrierRules() {
-        val layout = col()
+        val layout = col().apply { setPadding(dp(24), 0, dp(24), dp(4)) }
         val dialog = AppDialogs.Builder(this).setTitle("快递识别规则")
             .setView(ScrollView(this).apply { addView(layout) }).setNegativeButton("关闭", null).create()
         layout.addView(action("＋ 添加快递商") { dialog.dismiss(); editCarrierRule(null) })
-        for (name in Store.companies(this)) {
+        val custom = Store.customCarriers(this)
+        val prefs = Store.prefs(this)
+        val (configured, defaults) = Store.companies(this).partition {
+            it in custom || prefs.contains("carrier_rule_$it")
+        }
+        fun addRule(name: String) {
             val options = Store.carrierOptions(this, name)
             val fields = if (options == null) "跳过识别" else listOfNotNull("取件码",
                 "快递商".takeIf { options.carrier }, "驿站／地址".takeIf { options.station }).joinToString(" · ")
-            settingRow(layout, name, fields) { dialog.dismiss(); editCarrierRule(name) }
+            val line = row().apply {
+                minimumHeight = dp(48)
+                gravity = Gravity.CENTER_VERTICAL
+                isFocusable = true
+                contentDescription = "$name，$fields，编辑规则"
+                setOnClickListener { dialog.dismiss(); editCarrierRule(name) }
+            }
+            line.addView(text(name, 15, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+            line.addView(text(fields, 12, muted).apply { gravity = Gravity.END },
+                LinearLayout.LayoutParams(0, -2, 1.3f))
+            line.addView(text("›", 17, muted).apply { setPadding(dp(8), 0, 0, 0) })
+            layout.addView(line)
+        }
+        configured.forEach(::addRule)
+        defaults.take(3).forEach(::addRule)
+        if (defaults.size > 3) {
+            val more = action("展开其余快递商（${defaults.size - 3}）") {}
+            layout.addView(more)
+            val firstExtra = layout.childCount
+            var expanded = false
+            more.setOnClickListener {
+                if (expanded) layout.removeViews(firstExtra, layout.childCount - firstExtra)
+                else defaults.drop(3).forEach(::addRule)
+                expanded = !expanded
+                more.text = if (expanded) "收起其余快递商" else "展开其余快递商（${defaults.size - 3}）"
+            }
         }
         dialog.show()
     }
@@ -1090,7 +1221,7 @@ class MainActivity : Activity() {
     private fun editCarrierRule(company: String?) {
         val prefs = Store.prefs(this)
         val custom = Store.customCarriers(this)
-        val layout = col()
+        val layout = col().apply { setPadding(dp(24), 0, dp(24), dp(4)) }
         val nameInput = if (company == null) field(layout, "快递商名称", "", false) else null
         val keywords = if (company == null || company in custom)
             field(layout, "识别关键词（可选，多个用逗号分隔）", custom[company].orEmpty(), false) else null
@@ -1262,6 +1393,7 @@ class MainActivity : Activity() {
         extraction.addView(text("取件码始终提取。以下开关适用于新短信、历史短信扫描、粘贴和图片识别；已有记录和识别原文保留，仍可手动填写。", 12, muted))
         toggle(extraction, "提取快递商", "关闭后不自动填写快递商", "extract_carrier", true)
         toggle(extraction, "提取驿站／地址", "默认关闭；开启后自动填写驿站名称及取件地址", "extract_station", false)
+        settingRow(extraction, "自定义整条短信", "编辑短信全文，标出要提取或忽略的部分", ::showSmsTemplates)
         settingRow(extraction, "按快递商自定义", "选择快递商，设置要提取的字段或跳过该快递商") {
             showCarrierRules()
         }

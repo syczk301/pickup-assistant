@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "packageName": "com.local.pickup",
   "channel": "beta",
-  "versionCode": 43,
-  "versionName": "0.5.26",
+  "versionCode": 44,
+  "versionName": "0.5.27",
   "minSdk": 26,
-  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.26-beta.1/pickup-assistant-0.5.26.apk",
-  "sizeBytes": 19355271,
-  "sha256": "b4c54db5b063e3b5976d4a795ea991a36bf060c0e9e1debbe3480c0d9bdd1bbc",
-  "releaseNotes": "拾件簿 0.5.26 Beta 1\n\n在「设置 → 信息提取 → 按快递商自定义」中，点选示例消息中的快递商、驿站／地址或取件码即可调整规则。蓝色表示会提取，灰色表示跳过。保存后对该快递商生效。关闭取件码识别会跳过整家快递。\n\n添加包裹时，长按短信或图片识别原文，可将选中文字设为当前包裹的取件码、快递商或地址。也可手动输入快递商名称。\n\n支持添加自定义快递商与识别关键词。已在 Android 模拟器验证点选地址并保存后规则仍然生效。"
+  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.27-beta.1/pickup-assistant-0.5.27.apk",
+  "sizeBytes": 19375751,
+  "sha256": "571b6e370676b26d8925068bfc0e64c9c4da7781d0d702ce1f5602448be8cc3d",
+  "releaseNotes": "拾件簿 0.5.27 Beta 1\n\n在「设置 → 信息提取 → 自定义整条短信」中新建模板，输入或粘贴完整短信，长按选中文字，再点取件码、快递商、地址或忽略。正文中的彩色标签与按钮一一对应。\n\n每个模板需要标出一个取件码。把会变化但无需提取的内容标为「忽略」，其余文字和标点按原样匹配。匹配成功时优先使用模板，适用于新短信、粘贴和历史短信扫描。\n\n快递商规则列表采用紧凑布局，优先显示自定义规则，其余默认规则可展开查看。"
 }
