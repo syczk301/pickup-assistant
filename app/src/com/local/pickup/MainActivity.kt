@@ -1125,7 +1125,12 @@ class MainActivity : Activity() {
                 }
             }
         }
-        watch(message) { decorate() }
+        // Wait until Android has updated its selection handles for the new text length.
+        val refreshBadges = Runnable { decorate() }
+        watch(message) {
+            message.removeCallbacks(refreshBadges)
+            message.post(refreshBadges)
+        }
         message.setText(original.orEmpty())
         space(layout, 18)
         layout.addView(text("标记字段", 15, ink, true))
@@ -1141,7 +1146,12 @@ class MainActivity : Activity() {
                     val start = minOf(message.selectionStart, message.selectionEnd)
                     val end = maxOf(message.selectionStart, message.selectionEnd)
                     if (start < 0 || start == end) toast("请先在短信中选中要标记的文字")
-                    else message.text.replace(start, end, "【字段：$label】")
+                    else {
+                        message.setSelection(start)
+                        val marker = "【字段：$label】"
+                        message.text.replace(start, end, marker)
+                        message.setSelection(start + marker.length)
+                    }
                 }
             }
             buttons.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {

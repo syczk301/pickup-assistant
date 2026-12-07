@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "packageName": "com.local.pickup",
   "channel": "beta",
-  "versionCode": 44,
-  "versionName": "0.5.27",
+  "versionCode": 45,
+  "versionName": "0.5.28",
   "minSdk": 26,
-  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.27-beta.1/pickup-assistant-0.5.27.apk",
+  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.28-beta.1/pickup-assistant-0.5.28.apk",
   "sizeBytes": 19375751,
-  "sha256": "571b6e370676b26d8925068bfc0e64c9c4da7781d0d702ce1f5602448be8cc3d",
-  "releaseNotes": "拾件簿 0.5.27 Beta 1\n\n在「设置 → 信息提取 → 自定义整条短信」中新建模板，输入或粘贴完整短信，长按选中文字，再点取件码、快递商、地址或忽略。正文中的彩色标签与按钮一一对应。\n\n每个模板需要标出一个取件码。把会变化但无需提取的内容标为「忽略」，其余文字和标点按原样匹配。匹配成功时优先使用模板，适用于新短信、粘贴和历史短信扫描。\n\n快递商规则列表采用紧凑布局，优先显示自定义规则，其余默认规则可展开查看。"
+  "sha256": "d77f03c8262ee5f74437ae16776c5a4ec22343dd1b04e7406fc6d3758709695f",
+  "releaseNotes": "拾件簿 0.5.28 Beta 1\n\n修复短信模板编辑器中长按选中文字、点击字段按钮时可能发生的闪退。\n\n修复已有模板数据损坏时打开「自定义整条短信」可能闪退的问题。短信识别会跳过无效模板。\n\n已在 Android 8 模拟器验证覆盖安装后打开设置、新建模板、标记取件码、保存及重新编辑。"
 }

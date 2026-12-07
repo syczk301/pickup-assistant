@@ -69,19 +69,37 @@ object Store {
     fun companies(c: Context) = (SmsParser.CARRIERS.dropLast(1) + customCarriers(c).keys.sorted() + "其他").toTypedArray()
 
     fun smsTemplates(c: Context): List<String> {
-        val json = JSONArray(prefs(c).getString("sms_templates", "[]"))
-        return List(json.length()) { json.getString(it) }
+        val raw = prefs(c).all["sms_templates"] as? String ?: return emptyList()
+        val json = try {
+            JSONArray(raw)
+        } catch (_: JSONException) {
+            return emptyList()
+        }
+        return List(json.length()) { json.opt(it) }.filterIsInstance<String>()
     }
 
     fun saveTemplates(c: Context, templates: List<String>) {
-        prefs(c).edit().putString("sms_templates", JSONArray(templates).toString()).apply()
+        val preferences = prefs(c)
+        val editor = preferences.edit()
+        val previous = preferences.all["sms_templates"]
+        if (previous != null && !preferences.contains("sms_templates_recovery")) {
+            val damaged = try {
+                previous !is String || JSONArray(previous).length() != smsTemplates(c).size
+            } catch (_: JSONException) { true }
+            if (damaged) editor.putString("sms_templates_recovery", previous.toString())
+        }
+        editor.putString("sms_templates", JSONArray(templates).toString()).apply()
     }
 
     fun matchTemplate(c: Context, text: String): SmsParser.Result? =
-        smsTemplates(c).firstNotNullOfOrNull { SmsTemplate.compile(it).match(text) }
+        smsTemplates(c).firstNotNullOfOrNull { source ->
+            // Keep invalid templates editable, but skip them during automatic recognition.
+            try { SmsTemplate.compile(source).match(text) }
+            catch (_: IllegalArgumentException) { null }
+        }
 
     fun carrierOptions(c: Context, company: String): ExtractionOptions? {
-        val rule = prefs(c).getString("carrier_rule_$company", null) ?: return extractionOptions(c)
+        val rule = prefs(c).all["carrier_rule_$company"] as? String ?: return extractionOptions(c)
         return if (rule == "skip") null else ExtractionOptions("carrier" in rule, "station" in rule)
     }
 
