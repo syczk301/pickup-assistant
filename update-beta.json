@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "packageName": "com.local.pickup",
   "channel": "beta",
-  "versionCode": 45,
-  "versionName": "0.5.28",
+  "versionCode": 46,
+  "versionName": "0.5.29",
   "minSdk": 26,
-  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.28-beta.1/pickup-assistant-0.5.28.apk",
-  "sizeBytes": 19375751,
-  "sha256": "d77f03c8262ee5f74437ae16776c5a4ec22343dd1b04e7406fc6d3758709695f",
-  "releaseNotes": "拾件簿 0.5.28 Beta 1\n\n修复短信模板编辑器中长按选中文字、点击字段按钮时可能发生的闪退。\n\n修复已有模板数据损坏时打开「自定义整条短信」可能闪退的问题。短信识别会跳过无效模板。\n\n已在 Android 8 模拟器验证覆盖安装后打开设置、新建模板、标记取件码、保存及重新编辑。"
+  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.29-beta.1/pickup-assistant-0.5.29.apk",
+  "sizeBytes": 19379847,
+  "sha256": "946164a0462c749e8c6ee6a3e8451a6abaab5fc4e328b26eb612b418a78b02bf",
+  "releaseNotes": "拾件簿 0.5.29 Beta 1\n\n短信模板新增「指定快递商」。在「设置 → 信息提取 → 自定义整条短信」中新建或编辑模板，输入任意快递商名称并保存。即使短信原文没有该名称，匹配的包裹也会使用你填写的名称。留空时按模板标记提取。\n\n适用于新短信、历史短信扫描和粘贴识别。已有模板可继续使用，包裹列表也能按记录中的自定义快递商名称筛选。"
 }

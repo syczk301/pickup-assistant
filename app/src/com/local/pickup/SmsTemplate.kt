@@ -1,5 +1,26 @@
 package com.local.pickup
 
+import org.json.JSONObject
+
+data class SmsRule(val source: String, val fixedCarrier: String = "") {
+    fun match(text: String): SmsParser.Result? {
+        val result = SmsTemplate.compile(source).match(text) ?: return null
+        return if (fixedCarrier.isBlank()) result else result.copy(carrier = fixedCarrier)
+    }
+
+    fun json() = JSONObject().put("source", source).put("fixedCarrier", fixedCarrier)
+
+    companion object {
+        fun read(value: Any?): SmsRule? = when (value) {
+            is String -> SmsRule(value)
+            is JSONObject -> (value.opt("source") as? String)?.let {
+                SmsRule(it, (value.opt("fixedCarrier") as? String).orEmpty().trim())
+            }
+            else -> null
+        }
+    }
+}
+
 /** Literal text anchors each variable in a whole-message template. */
 class SmsTemplate private constructor(private val literals: List<String>, private val fields: List<String>) {
     fun match(message: String): SmsParser.Result? {

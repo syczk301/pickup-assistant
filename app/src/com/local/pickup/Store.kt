@@ -68,17 +68,17 @@ object Store {
 
     fun companies(c: Context) = (SmsParser.CARRIERS.dropLast(1) + customCarriers(c).keys.sorted() + "其他").toTypedArray()
 
-    fun smsTemplates(c: Context): List<String> {
+    fun smsTemplates(c: Context): List<SmsRule> {
         val raw = prefs(c).all["sms_templates"] as? String ?: return emptyList()
         val json = try {
             JSONArray(raw)
         } catch (_: JSONException) {
             return emptyList()
         }
-        return List(json.length()) { json.opt(it) }.filterIsInstance<String>()
+        return (0 until json.length()).mapNotNull { SmsRule.read(json.opt(it)) }
     }
 
-    fun saveTemplates(c: Context, templates: List<String>) {
+    fun saveTemplates(c: Context, templates: List<SmsRule>) {
         val preferences = prefs(c)
         val editor = preferences.edit()
         val previous = preferences.all["sms_templates"]
@@ -88,13 +88,13 @@ object Store {
             } catch (_: JSONException) { true }
             if (damaged) editor.putString("sms_templates_recovery", previous.toString())
         }
-        editor.putString("sms_templates", JSONArray(templates).toString()).apply()
+        editor.putString("sms_templates", JSONArray(templates.map { it.json() }).toString()).apply()
     }
 
     fun matchTemplate(c: Context, text: String): SmsParser.Result? =
-        smsTemplates(c).firstNotNullOfOrNull { source ->
+        smsTemplates(c).firstNotNullOfOrNull { rule ->
             // Keep invalid templates editable, but skip them during automatic recognition.
-            try { SmsTemplate.compile(source).match(text) }
+            try { rule.match(text) }
             catch (_: IllegalArgumentException) { null }
         }
 

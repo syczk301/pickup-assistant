@@ -386,7 +386,8 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun withAll() = arrayOf("全部", *Store.companies(this))
+    private fun withAll() = (listOf("全部") + Store.companies(this) + Store.load(this).map { it.carrier })
+        .filter { it.isNotBlank() }.distinct().toTypedArray()
 
     private fun visible(): List<Store.Parcel> =
         Store.load(this)
@@ -1081,12 +1082,12 @@ class MainActivity : Activity() {
             .setView(ScrollView(this).apply { addView(layout) }).setNegativeButton("关闭", null).create()
         layout.addView(action("＋ 新建短信模板") { dialog.dismiss(); editSmsTemplate(null) })
         for (template in templates) {
-            settingRow(layout, template.take(60), null) { dialog.dismiss(); editSmsTemplate(template) }
+            settingRow(layout, template.source.take(60), template.fixedCarrier.takeIf { it.isNotEmpty() }?.let { "指定快递商 · $it" }) { dialog.dismiss(); editSmsTemplate(template) }
         }
         dialog.show()
     }
 
-    private fun editSmsTemplate(original: String?) {
+    private fun editSmsTemplate(original: SmsRule?) {
         val layout = col().apply { setPadding(dp(24), 0, dp(24), dp(4)) }
         val tones = if (dark) listOf(0xffa4c7ff, 0xff86d8be, 0xffd6b7ff, 0xffc1cbd6)
             else listOf(0xff2157a5, 0xff206953, 0xff70479b, 0xff526174)
@@ -1131,7 +1132,7 @@ class MainActivity : Activity() {
             message.removeCallbacks(refreshBadges)
             message.post(refreshBadges)
         }
-        message.setText(original.orEmpty())
+        message.setText(original?.source.orEmpty())
         space(layout, 18)
         layout.addView(text("标记字段", 15, ink, true))
         space(layout, 4)
@@ -1159,6 +1160,13 @@ class MainActivity : Activity() {
             })
         }
         layout.addView(buttons)
+        space(layout, 10)
+        val fixedCarrier = field(layout, "指定快递商（选填）", original?.fixedCarrier.orEmpty(), false).apply {
+            hint = "输入任意名称，如校园配送"
+            setHintTextColor(muted)
+        }
+        layout.addView(text("填写后，匹配此模板的短信一律使用该名称。留空则按标记提取。", 13, muted)
+            .apply { setPadding(0, dp(6), 0, dp(8)) })
         val dialog = AppDialogs.Builder(this).setTitle(if (original == null) "新建短信模板" else "编辑短信模板")
             .setView(ScrollView(this).apply { addView(layout) })
             .setNegativeButton("取消", null).setPositiveButton("保存模板", null).create()
@@ -1176,7 +1184,9 @@ class MainActivity : Activity() {
                 val source = message.text.toString().trim()
                 try {
                     SmsTemplate.compile(source)
-                    Store.saveTemplates(this, (listOf(source) + Store.smsTemplates(this).filter { it != original }).distinct())
+                    val rule = SmsRule(source, fixedCarrier.text.toString().trim())
+                    val others = Store.smsTemplates(this).filter { it != original && it.source != source }
+                    Store.saveTemplates(this, listOf(rule) + others)
                     dialog.dismiss(); showSmsTemplates()
                 } catch (e: IllegalArgumentException) { message.error = e.message }
             }
@@ -1403,7 +1413,7 @@ class MainActivity : Activity() {
         extraction.addView(text("取件码始终提取。以下开关适用于新短信、历史短信扫描、粘贴和图片识别；已有记录和识别原文保留，仍可手动填写。", 12, muted))
         toggle(extraction, "提取快递商", "关闭后不自动填写快递商", "extract_carrier", true)
         toggle(extraction, "提取驿站／地址", "默认关闭；开启后自动填写驿站名称及取件地址", "extract_station", false)
-        settingRow(extraction, "自定义整条短信", "编辑短信全文，标出要提取或忽略的部分", ::showSmsTemplates)
+        settingRow(extraction, "自定义整条短信", "标记短信字段，或为匹配的短信指定快递商", ::showSmsTemplates)
         settingRow(extraction, "按快递商自定义", "选择快递商，设置要提取的字段或跳过该快递商") {
             showCarrierRules()
         }

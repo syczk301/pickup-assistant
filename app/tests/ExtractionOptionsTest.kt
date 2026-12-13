@@ -3,6 +3,14 @@ import com.local.pickup.SmsParser
 import com.local.pickup.ImageParcelParser
 
 fun main() {
+    val plain = "包裹到了，凭【字段：取件码】领取。"
+    val fixed = com.local.pickup.SmsRule(plain, "校园配送")
+    check(com.local.pickup.SmsRule.read(fixed.json())!!.match("包裹到了，凭A7-3985领取。")!!.carrier == "校园配送")
+    check(fixed.match("其他短信，凭A7-3985领取。") == null)
+    val tagged = "【字段：快递商】" + plain
+    val incoming = "南门驿站包裹到了，凭1234领取。"
+    check(com.local.pickup.SmsRule.read(tagged)!!.match(incoming)!!.carrier == "南门驿站")
+    check(com.local.pickup.SmsRule(tagged, "自定义速运").match(incoming)!!.carrier == "自定义速运")
     val pattern = com.local.pickup.SmsTemplate.compile("订单【字段：忽略】 / 【字段：快递商】已到【字段：地址】，凭【字段：取件码】领取。")
     val next = pattern.match("订单2026 / 蓝鸟已到南门，凭A2-125领取。")!!
     check(next.code == "A2-125" && next.station == "南门" && next.carrier == "蓝鸟")
