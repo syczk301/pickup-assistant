@@ -62,11 +62,10 @@ object Store {
         prefs(c).getBoolean("extract_station", false),
     )
 
-    fun customCarriers(c: Context): Map<String, String> = prefs(c).all.entries
-        .filter { it.key.startsWith("carrier_keywords_") && it.value is String }
-        .associate { it.key.removePrefix("carrier_keywords_") to it.value as String }
-
-    fun companies(c: Context) = (SmsParser.CARRIERS.dropLast(1) + customCarriers(c).keys.sorted() + "其他").toTypedArray()
+    fun companies(c: Context): Array<String> {
+        val names = smsTemplates(c).map { it.fixedCarrier }.filter { it.isNotBlank() && it !in SmsParser.CARRIERS }
+        return (SmsParser.CARRIERS.dropLast(1) + names.distinct().sorted() + "其他").toTypedArray()
+    }
 
     fun smsTemplates(c: Context): List<SmsRule> {
         val raw = prefs(c).all["sms_templates"] as? String ?: return emptyList()
@@ -98,14 +97,8 @@ object Store {
             catch (_: IllegalArgumentException) { null }
         }
 
-    fun carrierOptions(c: Context, company: String): ExtractionOptions? {
-        val rule = prefs(c).all["carrier_rule_$company"] as? String ?: return extractionOptions(c)
-        return if (rule == "skip") null else ExtractionOptions("carrier" in rule, "station" in rule)
-    }
-
-    fun extract(c: Context, candidates: List<SmsParser.Result>) = candidates.mapNotNull { candidate ->
-        carrierOptions(c, candidate.carrier)?.apply(candidate)
-    }
+    fun extract(c: Context, candidates: List<SmsParser.Result>) =
+        candidates.map(extractionOptions(c)::apply)
 
     @Synchronized
     fun load(c: Context): MutableList<Parcel> {
@@ -155,7 +148,7 @@ object Store {
     fun ingest(c: Context, text: String, time: Long): Int {
         val parcels = load(c)
         var added = 0
-        val results = matchTemplate(c, text)?.let { listOf(it) } ?: extract(c, SmsParser.parse(text, customCarriers(c)))
+        val results = matchTemplate(c, text)?.let { listOf(it) } ?: extract(c, SmsParser.parse(text))
         for (r in results) {
             val duplicate =
                 parcels.any {

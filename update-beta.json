@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "packageName": "com.local.pickup",
   "channel": "beta",
-  "versionCode": 46,
-  "versionName": "0.5.29",
+  "versionCode": 47,
+  "versionName": "0.5.30",
   "minSdk": 26,
-  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.29-beta.1/pickup-assistant-0.5.29.apk",
-  "sizeBytes": 19379847,
-  "sha256": "946164a0462c749e8c6ee6a3e8451a6abaab5fc4e328b26eb612b418a78b02bf",
-  "releaseNotes": "拾件簿 0.5.29 Beta 1\n\n短信模板新增「指定快递商」。在「设置 → 信息提取 → 自定义整条短信」中新建或编辑模板，输入任意快递商名称并保存。即使短信原文没有该名称，匹配的包裹也会使用你填写的名称。留空时按模板标记提取。\n\n适用于新短信、历史短信扫描和粘贴识别。已有模板可继续使用，包裹列表也能按记录中的自定义快递商名称筛选。"
+  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.30-beta.1/pickup-assistant-0.5.30.apk",
+  "sizeBytes": 19367559,
+  "sha256": "b4785b3e6022a307e30f07b9e60bc386837df734088ff5b2a0602522b733a3f0",
+  "releaseNotes": "拾件簿 0.5.30 Beta 1\n\n设置页重新分为「取件识别」「使用偏好」「数据与应用」三组。短信模板移到顶部，删除标题下方的说明文字，方便直接进入编辑。\n\n移除「按快递商自定义」。旧的快递商关键词、跳过识别和独立字段规则停止生效，原先跳过的包裹可能重新被识别。已有取件记录和短信模板保留。\n\n短信优先匹配模板，可在「设置 → 短信模板」中指定快递商。未匹配模板的短信和图片使用「默认提取字段」。"
 }
