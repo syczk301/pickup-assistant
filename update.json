@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "packageName": "com.local.pickup",
   "channel": "stable",
-  "versionCode": 40,
-  "versionName": "0.5.23",
+  "versionCode": 47,
+  "versionName": "0.5.30",
   "minSdk": 26,
-  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.23/pickup-assistant-0.5.23.apk",
-  "sizeBytes": 19326599,
-  "sha256": "5ec505f4847deb215f55db1a3c6fb05067bcbde12a0e9ca923ea58bb15bf189e",
-  "releaseNotes": "拾件簿 0.5.23 正式版\n\n- 应用内更新包下载并校验完成后，保存到公共 Download 目录。\n- 安装入口按版本和安装包哈希区分，避免不同版本共用同一个安装链接；清理已安装或更低版本的遗留任务。\n- 新增“双码横条 · 4×1”，并排显示最新两个待取件码，保留原单码横条。\n- 设置 → 关于拾件簿新增“GitHub 项目主页”，可查看源码、版本发布和问题反馈。\n\n由 0.5.23 Beta 1 原样晋升，使用原包名和签名，可直接覆盖安装，无需卸载。构建、签名、144 项回归及 JSON 迁移检查通过；手机公共目录写入及系统安装器端到端流程尚待验证。如果旧版应用内更新提示已安装相同版本，可以在本页下载 APK 覆盖安装。"
+  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.30/pickup-assistant-0.5.30.apk",
+  "sizeBytes": 19367559,
+  "sha256": "b4785b3e6022a307e30f07b9e60bc386837df734088ff5b2a0602522b733a3f0",
+  "releaseNotes": "- 在「设置 → 短信模板」粘贴或输入完整短信，长按选中文字即可标记取件码、快递商、地址或忽略内容，也可以为匹配的短信指定任意快递商。\n- 桌面小组件优先显示快递商，默认隐藏地址。可在「外观与小组件」中开启地址显示，长地址自动省略。\n- 设置页重新分组，短信模板置顶。\n- 修复标记字段和读取异常模板时可能出现的闪退。\n\n从早期测试版升级时，原有按快递商单独设置的关键词、跳过识别和字段规则停止生效。已有记录和短信模板保留。\n\n已安装 0.5.30 Beta 1 的用户无需重复安装。"
 }
