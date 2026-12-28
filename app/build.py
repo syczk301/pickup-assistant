@@ -23,9 +23,9 @@ if not STDLIB.exists():
 TOOLS = SDK / 'android-15'
 if not (TOOLS / 'aapt2.exe').exists():
     TOOLS = SDK / 'build-tools' / '35.0.0'
-ANDROID = SDK / 'android-35-ext15' / 'android.jar'
+ANDROID = SDK / 'platforms' / 'android-36' / 'android.jar'
 if not ANDROID.exists():
-    ANDROID = SDK / 'platforms' / 'android-35' / 'android.jar'
+    ANDROID = SDK / 'platforms' / 'android-36.1' / 'android.jar'
 BUILD = ROOT / 'build'
 OUT = ROOT.parent / 'deliverables'
 BUILD.mkdir(exist_ok=True)

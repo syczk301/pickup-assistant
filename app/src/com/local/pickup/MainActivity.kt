@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private var imageResult: ((Uri) -> Unit)? = null
     private var addSnapshot: (() -> Bundle)? = null
     private var addDraft: Bundle? = null
+    private var liveStartId: String? = null
     private var pendingImage: Uri? = null
     private var updateStatus: TextView? = null
     @Volatile private var scanning = false
@@ -63,6 +64,7 @@ class MainActivity : Activity() {
         super.onCreate(saved)
         updates = UpdateController(this)
         if (saved != null) {
+            liveStartId = saved.getString("liveStartId")
             page = saved.getInt("page")
             filterTab = saved.getInt("filterTab")
             sort = saved.getInt("sort")
@@ -81,6 +83,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
+        state.putString("liveStartId", liveStartId)
         state.putInt("page", page)
         state.putInt("filterTab", filterTab)
         state.putInt("sort", sort)
@@ -110,6 +113,7 @@ class MainActivity : Activity() {
         super.onResume()
         if (::root.isInitialized) render()
         if (::updates.isInitialized) updates.resume()
+        UsageStats.report(this)
     }
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density + .5f).toInt()
@@ -333,6 +337,14 @@ class MainActivity : Activity() {
             }.show()
         })
         controls.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        if (filterTab == 0 && pending > 0 && !searchOpen && carrierFilter == "全部") {
+            controls.addView(text("开始取件", 14, accent, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(14), 0, dp(14), 0)
+                background = shape(if (dark) 0xff203e54.toInt() else 0xffeaf3ff.toInt(), 16)
+                setOnClickListener { visible().firstOrNull()?.let { startPickup(it.id) } }
+            }, LinearLayout.LayoutParams(-2, dp(32)))
+        }
         controls.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         controls.addView(control(if (carrierFilter == "全部") "筛选" else carrierFilter, muted) {
             AppDialogs.Builder(this).setTitle("快递公司筛选").setItems(withAll()) { _, index -> carrierFilter = withAll()[index]; render() }.show()
@@ -545,9 +557,38 @@ class MainActivity : Activity() {
             toast(if (done) "已完成取件" else "已恢复为待取")
         }
 
+    private fun startPickup(id: String) {
+        AppDialogs.Builder(this)
+            .setTitle("开始取件")
+            .setMessage("取件码将在通知栏显示 30 分钟，可能在锁屏或状态栏可见。可切换包裹或随时结束，全部取完后自动关闭。")
+            .setPositiveButton("显示取件码") { _, _ ->
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    liveStartId = id
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 31)
+                } else showPickup(id)
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun showPickup(id: String) {
+        if (!PickupLive.start(this, id)) {
+            confirm("无法显示取件码", "请检查系统通知权限和「取件中」通知类别。是否前往设置？") {
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                }.onFailure { toast("请在系统设置中开启通知") }
+            }
+        } else toast("已在通知栏显示取件码")
+    }
+
     private fun detail(p: Store.Parcel) {
         val content = ImageParcelText.split(p.source, p.note)
         val options = mutableListOf("复制取件码", "编辑信息", if (p.completed == 0L) "标记已取" else "恢复待取", "删除记录")
+        val startIndex = options.size
+        if (p.completed == 0L) options.add("从这件开始取件")
         if (content.original.isNotBlank()) options.add("查看识别原文")
         AppDialogs.Builder(this)
             .setTitle("${p.code} · ${p.carrier}")
@@ -573,7 +614,8 @@ class MainActivity : Activity() {
                                 render()
                             }
                         }
-                    4 -> showOriginal(content.original) { detail(p) }
+                    else -> if (index == startIndex && p.completed == 0L) startPickup(p.id)
+                            else showOriginal(content.original) { detail(p) }
                 }
             }
             .setNegativeButton("关闭", null)
@@ -1345,6 +1387,14 @@ class MainActivity : Activity() {
                 .show()
         }
         val general = section("数据与应用")
+        if (getString(R.string.usage_endpoint).isNotBlank()) {
+            val privacy = settingsGroup(general, "privacy", "使用统计") {
+                if (prefs.getBoolean(UsageStats.ENABLED, false)) "已开启 · 可随时关闭" else "已关闭"
+            }
+            toggle(privacy, "参与匿名使用统计",
+                "每天打开应用时发送随机安装标识和版本号，用于统计活跃量与回访。服务器记录日期，每日明细保留 90 天，首次及最近活跃日期和最新版本长期保留。短信、图片和取件记录留在本机。",
+                UsageStats.ENABLED, false) { UsageStats.report(this) }
+        }
         val backup = settingsGroup(general, "backup", "本地备份") { "导入或导出取件记录" }
         settingRow(backup, "导出本地备份", "JSON 格式，包含完整取件记录") {
             startActivityForResult(
@@ -1418,6 +1468,12 @@ class MainActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(request, permissions, results)
         render()
+        if (request == 31) {
+            val id = liveStartId
+            liveStartId = null
+            if (id != null && results.firstOrNull() == PackageManager.PERMISSION_GRANTED) showPickup(id)
+            else toast("未开启通知，可在系统设置中允许通知后重试")
+        }
         if (request == 11) {
             if (
                 checkSelfPermission(Manifest.permission.READ_SMS) ==

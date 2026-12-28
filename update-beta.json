@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "packageName": "com.local.pickup",
   "channel": "beta",
-  "versionCode": 47,
-  "versionName": "0.5.30",
+  "versionCode": 48,
+  "versionName": "0.5.31",
   "minSdk": 26,
-  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.30-beta.1/pickup-assistant-0.5.30.apk",
-  "sizeBytes": 19367559,
-  "sha256": "b4785b3e6022a307e30f07b9e60bc386837df734088ff5b2a0602522b733a3f0",
-  "releaseNotes": "拾件簿 0.5.30 Beta 1\n\n设置页重新分为「取件识别」「使用偏好」「数据与应用」三组。短信模板移到顶部，删除标题下方的说明文字，方便直接进入编辑。\n\n移除「按快递商自定义」。旧的快递商关键词、跳过识别和独立字段规则停止生效，原先跳过的包裹可能重新被识别。已有取件记录和短信模板保留。\n\n短信优先匹配模板，可在「设置 → 短信模板」中指定快递商。未匹配模板的短信和图片使用「默认提取字段」。"
+  "apkUrl": "https://github.com/syczk301/pickup-assistant/releases/download/v0.5.31-beta.1/pickup-assistant-0.5.31.apk",
+  "sizeBytes": 19392135,
+  "sha256": "7511d1aca99a1ea9b74453b3e5c39d35eec3c08d6267059971e7d77eec73f228",
+  "releaseNotes": "拾件簿 0.5.31 Beta 1\n\n- 在待取列表点「开始取件」，或从包裹详情指定优先显示的取件码。\n- 点通知正文或「取件卡」打开顶部多行卡片。每行显示快递图标、取件码和快递商，不展示地址。一次最多显示 5 件，上下滑动查看更多，长按一行复制取件码。\n- 在通知里可切换下一件或结束展示。全部取完或满 30 分钟自动关闭。\n\nAndroid 16 及以上支持系统实时更新，状态栏胶囊的显示取决于设备和系统设置。其他设备使用普通持续通知。开启后取件码可能在锁屏或状态栏可见。"
 }

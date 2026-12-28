@@ -114,6 +114,7 @@ object Store {
     fun save(c: Context, parcels: List<Parcel>) {
         val json = JSONArray().apply { parcels.forEach { put(it.json()) } }
         check(prefs(c).edit().putString("parcels", json.toString()).commit()) { "保存失败，存储空间可能不足" }
+        PickupLive.refresh(c, parcels)
         PickupWidget.refresh(c)
     }
 

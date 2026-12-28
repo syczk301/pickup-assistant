@@ -19,6 +19,7 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        const val NOTIFICATION_ID = 1
         fun open(c: Context): PendingIntent =
             PendingIntent.getActivity(
                 c,
@@ -34,12 +35,13 @@ class ReminderReceiver : BroadcastReceiver() {
                         PackageManager.PERMISSION_GRANTED
             )
                 return
+            if (PickupLive.isActive(c)) return
             val manager = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(
                 NotificationChannel("pickup", "取件提醒", NotificationManager.IMPORTANCE_DEFAULT)
             )
             manager.notify(
-                1,
+                NOTIFICATION_ID,
                 Notification.Builder(c, "pickup")
                     .setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(title)
